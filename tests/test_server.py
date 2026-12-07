@@ -1,0 +1,44 @@
+"""분석 서버 시험 (가짜 샘플만 사용)."""
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from server.main import app
+
+c = TestClient(app)
+REG = Path(__file__).resolve().parent.parent.joinpath("sample/deungibu.txt").read_text(encoding="utf-8")
+SPC = Path(__file__).resolve().parent.parent.joinpath("sample/special_terms.txt").read_text(encoding="utf-8")
+
+
+def test_health():
+    r = c.get("/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+
+
+def test_analyze_sample():
+    r = c.post("/api/v1/analyze", json={"registryText": REG, "contractText": SPC, "price": 200_000_000, "deposit": 100_000_000, "landlordName": "이영희"})
+    j = r.json()
+    assert r.status_code == 200
+    assert j["summary"]["owner"] == "이영희"
+    assert j["summary"]["mortgageAmount"] == 84_000_000  # 1번 말소 제외: 2400만 + 6000만
+    assert j["summary"]["ratioWarn"] is True
+    assert j["findings"][0]["severity"] in ("very-high", "high")
+    assert all(f["question"] for f in j["findings"])
+    assert "자문" in j["disclaimer"]
+    assert set(j["missingClauses"]) == {"근저당 말소·유지 조건", "잔금일 권리 유지"}
+
+
+def test_owner_mismatch_first():
+    j = c.post("/api/v1/analyze", json={"registryText": REG, "landlordName": "박민수"}).json()
+    assert j["findings"][0]["code"] == "R-OWNER-MISMATCH"
+
+
+def test_bad_format_and_validation():
+    r = c.post("/api/v1/analyze", json={"registryText": "아무 글"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "REGISTRY_FORMAT"
+    assert c.post("/api/v1/analyze", json={"registryText": REG, "price": -1}).status_code == 422
+
+
+def test_cors_vercel():
+    r = c.options("/api/v1/analyze", headers={"Origin": "https://ai-realestate-contract-explainer.vercel.app", "Access-Control-Request-Method": "POST"})
+    assert r.headers.get("access-control-allow-origin") == "https://ai-realestate-contract-explainer.vercel.app"
