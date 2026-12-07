@@ -19,11 +19,14 @@ export default function Home() {
       </p>
 
       <section className="card card-hero" aria-labelledby="new-analysis">
+        <span className="hero-dot" aria-hidden="true" style={{ width: 120, height: 120, right: -34, top: -40, background: "rgba(246,201,74,0.9)" }} />
+        <span className="hero-dot" aria-hidden="true" style={{ width: 54, height: 54, right: 70, top: 46, border: "2px solid rgba(236,227,200,0.5)" }} />
+        <span className="hero-dot" aria-hidden="true" style={{ width: 22, height: 22, left: "58%", bottom: 18, background: "rgba(246,201,74,0.5)" }} />
         <p className="caption" style={{ margin: 0 }}>새로운 계약 검토</p>
         <h2 id="new-analysis" className="h2" style={{ fontSize: 20, lineHeight: "28px", margin: "8px 0 16px" }}>
           등기부와 특약을<br />한 번에 확인해 보세요.
         </h2>
-        <Link href="/analyze" className="btn btn-inverse">
+        <Link href="/analyze" className="btn btn-accent">
           분석 시작하기 <Icon name="arrow" size={20} />
         </Link>
       </section>
