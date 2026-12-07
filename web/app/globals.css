@@ -102,9 +102,7 @@ a { color: inherit; text-decoration: none; }
   background: linear-gradient(140deg, var(--brand-900), var(--brand-700)); color: #fff;
   border: 1px solid var(--ivory); position: relative; overflow: hidden;
 }
-.card-hero > * { position: relative; }
 .card-hero .caption { color: var(--accent-400); font-weight: 700; }
-.hero-dot { position: absolute !important; border-radius: 50%; pointer-events: none; }
 .btn {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%; min-height: 54px; padding: 0 18px;
