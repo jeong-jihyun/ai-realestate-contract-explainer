@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Icon from "../components/Icon";
+import ServerStatus from "../components/ServerStatus";
 
 // UI-01 홈
 const STEPS = [
@@ -27,6 +28,8 @@ export default function Home() {
           분석 시작하기 <Icon name="arrow" size={20} />
         </Link>
       </section>
+
+      <ServerStatus compact />
 
       <div className="disclaimer" role="note">
         <b>꼭 읽어 주세요</b>

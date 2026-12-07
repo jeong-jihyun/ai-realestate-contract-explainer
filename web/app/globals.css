@@ -177,3 +177,19 @@ a { color: inherit; text-decoration: none; }
   color: var(--info); background: #eaf1f7; border-radius: 999px; padding: 2px 10px;
 }
 
+
+/* 서버 상태 */
+.server-status { background: var(--surface); border: 1px solid var(--ivory); border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+.ss-row { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 21px; }
+.ss-dot { width: 10px; height: 10px; border-radius: 50%; background: #b9c1cc; flex: none; }
+.s-waking .ss-dot, .s-checking .ss-dot { background: var(--accent-400); animation: pulse 1s ease-in-out infinite; }
+.s-ready .ss-dot { background: var(--success); }
+.s-error .ss-dot { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .35; } }
+.ss-bar { height: 8px; border-radius: 99px; background: var(--brand-050); overflow: hidden; margin-top: 10px; }
+.ss-bar span { display: block; height: 100%; background: var(--brand-700); transition: width 1s linear; }
+.ss-retry { margin-left: auto; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--ivory); background: var(--accent-050); color: var(--brand-900); font-weight: 700; font-size: 14px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { background: #f8f9fc; border: 1px solid var(--ivory); border-radius: 14px; padding: 12px; }
+.stat .caption { display: block; }
+.demo-label { display: inline-block; font-size: 12px; font-weight: 700; color: var(--warning); background: #fbf1e4; border-radius: 999px; padding: 2px 10px; }
