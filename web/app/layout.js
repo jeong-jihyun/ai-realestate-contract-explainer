@@ -1,7 +1,6 @@
 import "./globals.css";
 import TopBar from "../components/TopBar";
 import TabBar from "../components/TabBar";
-import BgCircles from "../components/BgCircles";
 
 export const metadata = {
   title: "집문서 | 부동산 계약 서류 쉬운 해설",
@@ -18,7 +17,6 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ko">
       <body>
-        <BgCircles />
         <div className="shell">
           <TopBar />
           {children}
