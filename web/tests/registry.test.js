@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mask, normalize, preview, wonText } from "../lib/registry.js";
+
+const SAMPLE = readFileSync(new URL("../../sample/deungibu.txt", import.meta.url), "utf8");
+
+test("예시 등기부 미리 보기: 서버(registry.py)와 같은 항목 수·말소", () => {
+  const p = preview(SAMPLE);
+  assert.equal(p.found, true);
+  assert.equal(p.gap.length, 3);
+  assert.equal(p.eul.length, 4);
+  assert.equal(p.cancelled, 2); // 을구 1번(말소 대상) + 3번(말소 항목)
+});
+
+test("갑구·을구 표기 맞추기", () => {
+  assert.equal(normalize("[ 갑 구 ] x ［을구］"), "【갑구】 x 【을구】");
+  assert.equal(preview("아무 글").found, false);
+});
+
+test("주민번호·휴대폰 가리기", () => {
+  const m = mask("소유자 홍길동 800101-1234567 연락처 010-1234-5678");
+  assert.equal(m.count, 2);
+  assert.ok(m.text.includes("800101-1******"));
+  assert.ok(m.text.includes("010-****-5678"));
+  assert.equal(mask(m.text).count, 0); // 이미 가린 건 다시 세지 않음
+  assert.equal(mask("채권최고액 금 96,000,000원").count, 0); // 금액은 건드리지 않음
+});
+
+test("금액 읽기", () => {
+  assert.equal(wonText(240000000), "2억 4,000만 원");
+  assert.equal(wonText(100000000), "1억 원");
+});

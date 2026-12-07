@@ -5,11 +5,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
-  }
+  },
+  "type": "module"
 }
