@@ -19,7 +19,7 @@ ENDPOINTS = [
     ("gemini", os.getenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta") + "/models/{model}:generateContent"),
     ("vertex-express", os.getenv("VERTEX_API_BASE", "https://aiplatform.googleapis.com/v1") + "/publishers/google/models/{model}:generateContent"),
 ]
-MODELS = [m.strip() for m in os.getenv("GEMINI_MODELS", "gemini-flash-latest,gemini-2.5-flash,gemini-2.5-flash-lite").split(",") if m.strip()]
+MODELS = [m.strip() for m in os.getenv("GEMINI_MODELS", "gemini-flash-latest,gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-2.5-flash").split(",") if m.strip()]
 LAST_ERROR: dict = {}  # 마지막 실패 이유(상태 코드·Google 오류 이유만, 키·서류 내용 없음) — /api/v1/ai/status로 확인
 PER_IP_DAY = int(os.getenv("AI_PER_IP_DAY", "20"))
 TOTAL_DAY = int(os.getenv("AI_TOTAL_DAY", "300"))
@@ -94,47 +94,66 @@ def _call(contents, schema=None, max_tokens=4096):
     if schema:
         body["generationConfig"].update(responseMimeType="application/json", responseSchema=schema)
     last = None
+    busy = False  # 한 번이라도 '바쁨(429·503)'이면 마지막 안내는 '잠시 뒤 다시'로
     for ep_name, ep in ENDPOINTS:
+        if ep_name != "gemini" and (busy or (last and last.code != "AI_AUTH")):
+            break  # 키는 통하는데 바쁘거나 모델 문제면 다른 주소(Vertex)는 시도할 필요 없음
+        stop_ep = False
         for model in MODELS:
-            req = urllib.request.Request(
-                ep.format(model=model), data=json.dumps(body).encode(), method="POST",
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    data = json.loads(r.read())
-                parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                text = "".join(p.get("text", "") for p in parts).strip()
-                if not text:
-                    last = AiError("AI_EMPTY", "AI가 답을 만들지 못했어요. 다시 시도해 주세요.")
-                    continue
-                LAST_ERROR.clear()
-                if schema:
-                    t = text.strip()
-                    if t.startswith("```"):
-                        t = t.strip("`").split("\n", 1)[-1]
-                    return json.loads(t), f"{ep_name}:{model}"
-                return text, f"{ep_name}:{model}"
-            except urllib.error.HTTPError as e:
-                reason = ""
-                try:
-                    err = json.loads(e.read() or b"{}").get("error", {})
-                    reason = (err.get("status") or "") + " " + ",".join(d.get("reason", "") for d in err.get("details", []) if isinstance(d, dict) and d.get("reason")) + " | " + (err.get("message") or "")[:160]
-                except Exception:
-                    pass
-                LAST_ERROR.update(endpoint=ep_name, model=model, status=e.code, reason=reason.strip()[:220], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-                print(f"[ai] upstream {ep_name} {model} -> HTTP {e.code} {reason.strip()[:220]}", flush=True)
-                if e.code in (429,) or e.code >= 500:
-                    last = AiError("AI_UPSTREAM", "AI 서비스가 잠시 바빠요. 잠시 뒤 다시 시도해 주세요.")
-                    continue
-                if e.code == 404:
-                    last = AiError("AI_UPSTREAM", "AI 모델을 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.")
-                    continue  # 다음 모델
-                last = AiError("AI_AUTH", "AI 키가 이 주소에서 받아들여지지 않았어요.")
-                break  # 키 문제면 이 주소의 다른 모델도 같으니 다음 주소로
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-                LAST_ERROR.update(endpoint=ep_name, model=model, status=0, reason=type(e).__name__, at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-                last = AiError("AI_UPSTREAM", "AI 응답이 늦거나 올바르지 않아요. 다시 시도해 주세요.")
+          if stop_ep:
+              break
+          for attempt in (0, 1):
+              req = urllib.request.Request(
+                  ep.format(model=model), data=json.dumps(body).encode(), method="POST",
+                  headers={"Content-Type": "application/json", "x-goog-api-key": key},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      data = json.loads(r.read())
+                  parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                  text = "".join(p.get("text", "") for p in parts).strip()
+                  if not text:
+                      last = AiError("AI_EMPTY", "AI가 답을 만들지 못했어요. 다시 시도해 주세요.")
+                      break
+                  LAST_ERROR.clear()
+                  if schema:
+                      t = text.strip()
+                      if t.startswith("```"):
+                          t = t.strip("`").split("\n", 1)[-1]
+                      return json.loads(t), f"{ep_name}:{model}"
+                  return text, f"{ep_name}:{model}"
+              except urllib.error.HTTPError as e:
+                  reason = ""
+                  try:
+                      err = json.loads(e.read() or b"{}").get("error", {})
+                      reason = (err.get("status") or "") + " " + ",".join(d.get("reason", "") for d in err.get("details", []) if isinstance(d, dict) and d.get("reason")) + " | " + (err.get("message") or "")[:160]
+                  except Exception:
+                      pass
+                  LAST_ERROR.update(endpoint=ep_name, model=model, status=e.code, reason=reason.strip()[:220], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                  print(f"[ai] upstream {ep_name} {model} -> HTTP {e.code} {reason.strip()[:220]}", flush=True)
+                  if e.code in (429,) or e.code >= 500:
+                      busy = True
+                      last = AiError("AI_BUSY", "지금 Google AI에 요청이 몰려 있어요. 1~2분 뒤 다시 눌러 주세요.")
+                      if attempt == 0:
+                          time.sleep(2)
+                          continue  # 같은 모델 한 번 더
+                      break  # 다음 모델
+                  if e.code == 404:
+                      if not busy:
+                          last = AiError("AI_UPSTREAM", "AI 모델을 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+                      break  # 다음 모델
+                  if not busy:
+                      last = AiError("AI_AUTH", "AI 키가 이 주소에서 받아들여지지 않았어요.")
+                  stop_ep = True
+                  break
+              except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+                  LAST_ERROR.update(endpoint=ep_name, model=model, status=0, reason=type(e).__name__, at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                  last = AiError("AI_UPSTREAM", "AI 응답이 늦거나 올바르지 않아요. 다시 시도해 주세요.")
+                  break
+          if stop_ep:
+              break
+    if busy:
+        last = AiError("AI_BUSY", "지금 Google AI에 요청이 몰려 있어요. 1~2분 뒤 다시 눌러 주세요.")
     if last and last.code == "AI_AUTH":
         last = AiError("AI_AUTH", "AI 키를 Google이 받아들이지 않았어요. 관리자가 키를 확인해야 해요.")
     raise last or AiError("AI_UPSTREAM", "AI 요청을 처리하지 못했어요.")

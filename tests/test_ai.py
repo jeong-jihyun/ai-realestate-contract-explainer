@@ -66,3 +66,22 @@ def test_fallback_to_vertex_on_auth_error(monkeypatch):
     assert model.startswith("vertex-express:") and "aiplatform" in calls[-1]
     assert sum("generativelanguage" in u for u in calls) == 1  # 401이면 같은 주소의 다른 모델은 건너뜀
     assert ai.LAST_ERROR == {}
+
+
+def test_busy_message_not_auth(monkeypatch):
+    import io, urllib.error, urllib.request
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.test")
+    monkeypatch.setattr(ai.time, "sleep", lambda s: None)
+    calls = []
+
+    def fake_open(req, timeout=0):
+        calls.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, 503, "x", {}, io.BytesIO(b'{"error":{"status":"UNAVAILABLE"}}'))
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    try:
+        ai._call([{"role": "user", "parts": [{"text": "x"}]}])
+        assert False
+    except ai.AiError as e:
+        assert e.code == "AI_BUSY"
+    assert all("generativelanguage" in u for u in calls)  # 바쁠 때는 Vertex로 가지 않음
+    assert len(calls) == 2 * len(ai.MODELS)  # 모델마다 한 번씩 다시 시도
