@@ -261,6 +261,16 @@ export default function AnalyzeFlow() {
           </section>
 
           <div>
+          <section className="card doc-summary" aria-labelledby="ds-title">
+            <div className="section-head" style={{ margin: 0 }}>
+              <h2 id="ds-title" className="h2" style={{ fontSize: 16 }}>넣은 서류</h2>
+              <button type="button" className="link-btn" onClick={() => goStep(1)}>고치기</button>
+            </div>
+            <ul className="ds-list">
+              <li><span className="badge">등기부</span>{d.regInfo?.fileName || (d.isSample ? "예시 글" : "붙여 넣은 글")} · 갑구 {pv.gap?.length ?? 0}개 · 을구 {pv.eul?.length ?? 0}개{pv.cancelled ? ` · 말소 관련 ${pv.cancelled}개` : ""}</li>
+              <li><span className={`badge ${d.contract.trim() ? "" : "badge-high"}`}>특약</span>{d.contract.trim() ? (d.conInfo?.fileName || "넣음") : "넣지 않음 — 특약 점검을 건너뛰어요"}</li>
+            </ul>
+          </section>
           <section className="card">
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />

@@ -1,4 +1,5 @@
 import Icon from "./Icon";
+import { TopNav } from "./TabBar";
 
 export default function TopBar() {
   return (
@@ -10,6 +11,7 @@ export default function TopBar() {
           <span className="brand-sub">계약 서류 쉬운 해설</span>
         </div>
       </div>
+      <TopNav />
       <button className="icon-btn" type="button" aria-label="알림 (새 알림 없음)">
         <Icon name="bell" />
       </button>

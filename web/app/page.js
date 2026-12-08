@@ -39,6 +39,14 @@ export default function Home() {
         분석 결과는 참고 정보이며 법률·부동산 전문가의 자문이 아닙니다. 확인할 항목이 없다고 나와도 안전하다는 뜻은 아닙니다.
       </div>
 
+      <div className="section-head"><h2 className="h2">이 도구가 하지 않는 것</h2></div>
+      <section className="card">
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          <li>등기소·시세·건축물대장을 직접 조회하지 않아요.</li>
+          <li>선순위 임차보증금·세금 체납은 확인하지 못해요.</li>
+          <li>계약해도 되는지 판단하지 않아요. 전문가와 꼭 확인하세요.</li>
+        </ul>
+      </section>
       </div>
       <div>
       <div className="section-head">
@@ -65,14 +73,6 @@ export default function Home() {
         </ol>
       </section>
 
-      <div className="section-head"><h2 className="h2">이 도구가 하지 않는 것</h2></div>
-      <section className="card">
-        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-          <li>등기소·시세·건축물대장을 직접 조회하지 않아요.</li>
-          <li>선순위 임차보증금·세금 체납은 확인하지 못해요.</li>
-          <li>계약해도 되는지 판단하지 않아요. 전문가와 꼭 확인하세요.</li>
-        </ul>
-      </section>
       </div>
       <DocResources className="span2" />
       </div>
