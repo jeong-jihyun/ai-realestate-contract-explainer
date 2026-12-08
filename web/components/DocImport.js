@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { loadSettings } from "../lib/store";
 import { checkFile, MAX_MB, MAX_PAGES } from "../lib/ocr";
 
@@ -11,7 +11,7 @@ const METHOD = {
 };
 
 // PDF·사진·TXT 파일 선택 → 폰 안에서 글로 바꿔 onText로 넘긴다. 카메라는 켜지 않는다(capture 속성 없음).
-export default function DocImport({ id, onText, info, onInfo }) {
+export default function DocImport({ id, onText, info, onInfo, ref }) {
   const inputRef = useRef(null);
   const camRef = useRef(null);
   const [camera, setCamera] = useState(false);
@@ -26,10 +26,17 @@ export default function DocImport({ id, onText, info, onInfo }) {
   const [err, setErr] = useState("");
   const [showPreview, setShowPreview] = useState(false);
 
+  // 붙여넣은 이미지도 파일 선택과 같은 길로 읽는다
+  useImperativeHandle(ref, () => ({ importFile: (f) => readOne(f) }));
+
   async function pick(e) {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
+    await readOne(f);
+  }
+
+  async function readOne(f) {
     const bad = checkFile(f);
     if (bad) { setErr(bad); return; }
     setErr(""); setBusy(true); setProg({ label: "파일 여는 중", pct: 0 });

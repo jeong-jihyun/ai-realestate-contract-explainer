@@ -29,6 +29,8 @@ export default function AnalyzeFlow() {
   const cancelRef = useRef(false);
   const regRef = useRef(null);
   const conRef = useRef(null);
+  const regImp = useRef(null);
+  const conImp = useRef(null);
   const topRef = useRef(null);
 
   // 임시 저장 불러오기
@@ -59,15 +61,44 @@ export default function AnalyzeFlow() {
   const needConfirm = (info) => info && (info.method === "ocr" || info.method === "mixed") && !info.confirmed;
   const goStep = (n) => { set({ step: n }); setTried(false); setNote(""); topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
-  async function paste(key, ref) {
+  // 클립보드에 이미지(캡처)가 있으면 사진처럼 글자를 읽는다
+  function imageFrom(items) {
+    for (const it of items || []) {
+      if (it.kind === "file" && it.type.startsWith("image/")) {
+        const f = it.getAsFile();
+        if (f) return new File([f], `붙여넣은 이미지.${(it.type.split("/")[1] || "png")}`, { type: it.type });
+      }
+    }
+    return null;
+  }
+  function onPasteBox(e, imp) {
+    const f = imageFrom(e.clipboardData?.items);
+    if (!f) return;
+    e.preventDefault();
+    imp.current?.importFile(f);
+  }
+  async function paste(key, ref, imp) {
     try {
+      if (navigator.clipboard?.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          for (const it of items) {
+            const t = it.types.find((x) => x.startsWith("image/"));
+            if (t) {
+              const b = await it.getType(t);
+              imp.current?.importFile(new File([b], `붙여넣은 이미지.${t.split("/")[1] || "png"}`, { type: t }));
+              return;
+            }
+          }
+        } catch { /* 이미지 읽기를 막는 브라우저는 글자 붙여넣기로 넘어간다 */ }
+      }
       const t = await navigator.clipboard.readText();
       if (!t) throw new Error("empty");
       setText(key, t);
       setNote((n) => n || "붙여 넣었어요.");
     } catch {
       ref.current?.focus();
-      setNote("이 브라우저는 버튼으로 붙여넣기를 막고 있어요. 입력칸을 길게 눌러 '붙여넣기'를 선택해 주세요.");
+      setNote("이 브라우저는 버튼으로 붙여넣기를 막고 있어요. 입력칸을 길게 눌러 '붙여넣기'를 선택해 주세요. 캡처 이미지는 'PDF·사진 파일 선택'으로 올려 주세요.");
     }
   }
   function fillSample() {
@@ -150,13 +181,13 @@ export default function AnalyzeFlow() {
               <span className="badge">필수</span>
             </div>
             <div className="tool-row">
-              <button type="button" className="chip-btn" onClick={() => paste("registry", regRef)}>붙여넣기</button>
+              <button type="button" className="chip-btn" onClick={() => paste("registry", regRef, regImp)}>붙여넣기</button>
               <button type="button" className="chip-btn" onClick={fillSample}>예시 넣기</button>
               {d.registry && <button type="button" className="chip-btn ghost" onClick={() => set({ registry: "", regInfo: null })}>지우기</button>}
             </div>
-            <DocImport id="reg" onText={fromFile("registry", "regInfo")} info={d.regInfo} onInfo={(i) => set({ regInfo: i })} />
+            <DocImport ref={regImp} id="reg" onText={fromFile("registry", "regInfo")} info={d.regInfo} onInfo={(i) => set({ regInfo: i })} />
             <label htmlFor="reg" className="sr-only">등기부등본 글</label>
-            <textarea id="reg" ref={regRef} className="doc-text" rows={8} value={d.registry}
+            <textarea id="reg" ref={regRef} onPaste={(e) => onPasteBox(e, regImp)} className="doc-text" rows={8} value={d.registry}
               placeholder={"【갑구】 (소유권에 관한 사항)\n1 소유권이전 … 소유자 홍길동\n【을구】 (소유권 이외의 권리에 관한 사항)\n1 근저당권설정 … 채권최고액 금 …원"}
               onChange={(e) => setText("registry", e.target.value)} />
             {d.registry && (
@@ -199,12 +230,12 @@ export default function AnalyzeFlow() {
               <span className="badge badge-medium">권장</span>
             </div>
             <div className="tool-row">
-              <button type="button" className="chip-btn" onClick={() => paste("contract", conRef)}>붙여넣기</button>
+              <button type="button" className="chip-btn" onClick={() => paste("contract", conRef, conImp)}>붙여넣기</button>
               {d.contract && <button type="button" className="chip-btn ghost" onClick={() => set({ contract: "", conInfo: null })}>지우기</button>}
             </div>
-            <DocImport id="con" onText={fromFile("contract", "conInfo")} info={d.conInfo} onInfo={(i) => set({ conInfo: i })} />
+            <DocImport ref={conImp} id="con" onText={fromFile("contract", "conInfo")} info={d.conInfo} onInfo={(i) => set({ conInfo: i })} />
             <label htmlFor="con" className="sr-only">계약서 특약 글</label>
-            <textarea id="con" ref={conRef} className="doc-text" rows={5} value={d.contract}
+            <textarea id="con" ref={conRef} onPaste={(e) => onPasteBox(e, conImp)} className="doc-text" rows={5} value={d.contract}
               placeholder="예) 1. 임대인은 잔금일까지 현 상태의 권리를 유지한다."
               onChange={(e) => setText("contract", e.target.value)} />
           </section>
