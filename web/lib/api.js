@@ -1,5 +1,5 @@
 // 분석 서버 연결 (Render 무료: 15분 쉬면 잠들고, 깨는 데 최대 1분 정도 걸림)
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://jipmunseo-api.onrender.com").replace(/\/$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://jipmunseo-api-us.onrender.com").replace(/\/$/, "");
 
 async function withTimeout(url, opts = {}, ms = 15000) {
   const ctl = new AbortController();
