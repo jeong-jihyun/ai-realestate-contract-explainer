@@ -3,7 +3,9 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-OUT = Path(__file__).resolve().parent.parent / "web/public/samples"
+import os
+OUT = Path(os.environ.get("SAMPLE_OUT") or (Path(__file__).resolve().parent.parent / "samples_out"))
+OUT.mkdir(parents=True, exist_ok=True)
 CSS = """
 body{font-family:'Noto Sans CJK KR','Malgun Gothic',sans-serif;margin:0;padding:28px 34px;color:#111;font-size:12.5px}
 h1{text-align:center;font-size:20px;letter-spacing:6px;margin:0 0 4px}
