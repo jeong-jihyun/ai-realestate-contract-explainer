@@ -256,6 +256,7 @@ export default function AnalyzeFlow() {
                 onChange={(e) => set({ landlord: e.target.value })} />
               <small>등기부의 소유자와 같은지 비교해요. 띄어쓰기는 무시해요. 공동소유·법인·대리 계약은 직접 확인이 필요해요.</small>
             </div>
+            {!d.landlord.trim() && <p className="warnline small">임대인 이름을 비워 두면 등기부 소유자와 같은 사람인지 비교하지 못해요. 결과에 '소유자 비교 안 함'으로 표시돼요.</p>}
             {warns.map((w) => <p key={w} className="warnline small" role="alert">{w}</p>)}
           </section>
 

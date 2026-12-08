@@ -59,18 +59,61 @@ async function ocrCanvas(canvas, label, onProgress) {
 }
 
 // PDF 글자 레이어에서 줄 단위로 글 꺼내기.
-// 표로 된 등기부는 칸마다 글자가 따로 들어 있어서, 같은 높이(y)에 있는 글자를 왼쪽→오른쪽으로 이어 한 줄로 만든다.
-async function pdfText(page) {
-  const tc = await page.getTextContent();
-  const items = tc.items.filter((it) => "str" in it && it.str.trim());
+// 1) 같은 높이(y)의 글자를 왼쪽→오른쪽으로 이어 한 줄(행)로 만든다.
+// 2) 등기부 표처럼 칸이 좁아 글자가 줄바꿈된 경우("소유 / 권이 / 전"), 순위번호로 시작한 행 아래의
+//    이어지는 줄 조각을 같은 칸(x 위치)에 붙여 "소유권이전"처럼 한 칸으로 되돌린다.
+export function rowsToText(items) {
   if (!items.length) return "";
   const rows = [];
-  for (const it of items.map((it) => ({ s: it.str, x: it.transform[4], y: it.transform[5], h: Math.abs(it.transform[3]) || 10 })).sort((a, b) => b.y - a.y || a.x - b.x)) {
+  for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
     const row = rows.find((r) => Math.abs(r.y - it.y) <= Math.max(2, it.h * 0.45));
     if (row) row.items.push(it); else rows.push({ y: it.y, items: [it] });
   }
   rows.sort((a, b) => b.y - a.y);
-  return rows.map((r) => r.items.sort((a, b) => a.x - b.x).map((i) => i.s.trim()).join(" ")).join("\n").replace(/[ \t]{2,}/g, " ").trim();
+  rows.forEach((r) => r.items.sort((a, b) => a.x - b.x));
+  const out = [];
+  let group = null; // 순위번호로 시작한 행 { cells:[{x,s,end}], x0 }
+  const pageRight = Math.max(...items.map((i) => i.x + (i.w || 0)));
+  // 표의 칸 시작 위치들(순위번호로 시작한 모든 행의 글자 x) — 빈 칸이 있는 행에서도 칸 경계를 알 수 있게
+  const isEntryRow = (r) => /^\d+(-\d+)?$/.test(r.items[0].s.trim()) && r.items.length > 1;
+  const colStarts = [...new Set(rows.filter(isEntryRow).flatMap((r) => r.items.map((i) => Math.round(i.x))))].sort((a, b) => a - b);
+  const hangulEdge = (a, b) => /[가-힣0-9]$/.test(a) && /^[가-힣0-9]/.test(b);
+  for (const r of rows) {
+    const first = r.items[0];
+    const isEntry = isEntryRow(r);
+    if (isEntry) {
+      group = { x0: first.x, cells: r.items.map((i) => ({ x: i.x, s: i.s.trim(), end: i.x + (i.w || 0), h: i.h })) };
+      out.push(group);
+      continue;
+    }
+    const startsInFirstCol = group && first.x <= group.x0 + 8;
+    const isHeader = /^[【\[]|^순위|^--|^※/.test(first.s.trim());
+    if (group && !startsInFirstCol && !isHeader) {
+      for (const it of r.items) {
+        // 이 조각보다 왼쪽에서 시작하는 칸 중 가장 가까운 칸에 붙인다
+        const cand = group.cells.filter((c) => c.x <= it.x + 6);
+        const cell = cand.length ? cand[cand.length - 1] : group.cells[group.cells.length - 1];
+        const t = it.s.trim();
+        // 앞 조각이 칸 오른쪽 끝까지 찼으면(강제 줄바꿈) 붙여 쓰고, 아니면 띄어 쓴다
+        const right = colStarts.find((x) => x > cell.x + 6) ?? pageRight;
+        const full = !cell.end || right - cell.end < (cell.h || 10) * 1.6;
+        cell.s = cell.s ? (full && hangulEdge(cell.s, t) ? cell.s + t : `${cell.s} ${t}`) : t;
+        cell.end = it.x + (it.w || 0);
+      }
+      continue;
+    }
+    group = null;
+    out.push({ text: r.items.map((i) => i.s.trim()).join(" ") });
+  }
+  return out.map((o) => (o.cells ? o.cells.map((c) => c.s).filter(Boolean).join(" ") : o.text))
+    .join("\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+async function pdfText(page) {
+  const tc = await page.getTextContent();
+  const items = tc.items.filter((it) => "str" in it && it.str.trim())
+    .map((it) => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0, h: Math.abs(it.transform[3]) || 10 }));
+  return rowsToText(items);
 }
 
 /**

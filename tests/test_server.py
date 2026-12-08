@@ -50,3 +50,9 @@ def test_owner_split_by_ocr_and_unread():
     assert j["summary"]["owner"] == "최가짜" and not j["summary"]["ownerMismatch"]
     j = c.post("/api/v1/analyze", json={"registryText": "【갑구】\n1 가압류 청구금액 금 1,000원\n【을구】", "landlordName": "최가짜"}).json()
     assert any(f["code"] == "R-OWNER-UNREAD" for f in j["findings"])
+
+
+def test_no_landlord_flagged():
+    j = c.post("/api/v1/analyze", json={"registryText": REG, "price": 500_000_000, "deposit": 200_000_000}).json()
+    f = [x for x in j["findings"] if x["code"] == "R-OWNER-NOT-COMPARED"]
+    assert f and "이영희" in f[0]["plainLanguage"] and f[0]["severity"] == "medium"
