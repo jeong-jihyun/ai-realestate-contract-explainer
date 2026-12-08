@@ -17,3 +17,11 @@ export const saveDraft = (d) => write(KEYS.draft, { ...d, regInfo: noPreview(d.r
 export const clearDraft = () => remove(KEYS.draft);
 export const loadLast = () => read(KEYS.last);
 export const saveLast = (r) => write(KEYS.last, r);
+// 마지막 결과 일부만 고쳐 저장 (확인 체크, AI 동의·해설 등)
+export const patchLast = (patch) => {
+  const cur = read(KEYS.last);
+  if (!cur) return null;
+  const next = { ...cur, ...patch };
+  write(KEYS.last, next);
+  return next;
+};

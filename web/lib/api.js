@@ -44,3 +44,20 @@ export async function analyze(body) {
   }
   return j;
 }
+
+async function post(path, body, ms = 90000) {
+  const r = await withTimeout(`${API_URL}${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }, ms);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.detail?.message || j?.message || "AI 요청 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.");
+  return j;
+}
+export async function aiStatus() {
+  try {
+    const r = await withTimeout(`${API_URL}/api/v1/ai/status`, { cache: "no-store" }, 20000);
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+export const aiExplain = (body) => post("/api/v1/ai/explain", body);
+export const aiChat = (body) => post("/api/v1/ai/chat", body, 60000);

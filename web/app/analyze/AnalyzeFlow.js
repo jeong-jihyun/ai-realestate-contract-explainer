@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import MoneyField from "../../components/MoneyField";
 import DocImport from "../../components/DocImport";
 import ServerStatus from "../../components/ServerStatus";
-import { analyze } from "../../lib/api";
+import { analyze, wakeServer } from "../../lib/api";
 import { mask, normalize, preview } from "../../lib/registry";
 import { SAMPLE_CONTRACT, SAMPLE_PROPERTY, SAMPLE_REGISTRY } from "../../lib/sample";
 import { clearDraft, loadDraft, saveDraft, saveLast } from "../../lib/store";
@@ -23,6 +23,9 @@ export default function AnalyzeFlow() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [tried, setTried] = useState(false);
+  const [phase, setPhase] = useState(0); // 1 입력 확인 2 서버 연결 3 규칙 검사 4 결과 저장
+  const [wakeSec, setWakeSec] = useState(0);
+  const cancelRef = useRef(false);
   const regRef = useRef(null);
   const conRef = useRef(null);
   const topRef = useRef(null);
@@ -89,8 +92,13 @@ export default function AnalyzeFlow() {
   async function run() {
     setTried(true);
     if (!d.price || !d.deposit || !agree) return;
-    setBusy(true); setErr("");
+    setBusy(true); setErr(""); cancelRef.current = false; setPhase(1);
     try {
+      setPhase(2);
+      const w = await wakeServer({ onTick: setWakeSec, maxSec: 90 });
+      if (!w.ok) throw new Error("분석 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+      if (cancelRef.current) return;
+      setPhase(3);
       const body = {
         registryText: normalize(d.registry),
         contractText: d.contract.trim() ? d.contract : null,
@@ -98,12 +106,14 @@ export default function AnalyzeFlow() {
         landlordName: d.landlord.trim() || null,
       };
       const result = await analyze(body);
+      if (cancelRef.current) return;
+      setPhase(4);
       saveLast({ at: Date.now(), isSample: d.isSample, input: { type: d.type, price: body.price, deposit: body.deposit, monthly: d.monthly || null, landlordName: body.landlordName, registryText: body.registryText, contractText: body.contractText }, result });
       router.push("/result");
     } catch (e) {
       setErr(e.name === "AbortError" ? "서버 응답이 늦어요. 서버가 깨어난 뒤 다시 눌러 주세요." : e.message);
     } finally {
-      setBusy(false);
+      setBusy(false); setPhase(0);
     }
   }
 
@@ -250,7 +260,19 @@ export default function AnalyzeFlow() {
             {tried && !agree && <p className="small" role="alert" style={{ color: "var(--danger)", margin: "6px 0 0" }}>확인란에 체크해 주세요.</p>}
           </section>
 
-          <ServerStatus compact />
+          {busy ? (
+            <section className="card progress-card" role="status" aria-live="polite">
+              <h2 className="h2" style={{ fontSize: 16 }}>분석하는 중</h2>
+              <ol className="phase-list">
+                {["입력 내용 확인", wakeSec > 2 && phase === 2 ? `분석 서버 깨우는 중 (${wakeSec}초)` : "분석 서버 연결", "갑구·을구 나누기 · 규칙 검사", "결과 정리·이 기기에 저장"].map((t, i) => (
+                  <li key={i} className={phase > i + 1 ? "done" : phase === i + 1 ? "on" : ""}>
+                    <span aria-hidden="true">{phase > i + 1 ? "✓" : i + 1}</span>{t}
+                  </li>
+                ))}
+              </ol>
+              <button type="button" className="link-btn" onClick={() => { cancelRef.current = true; setBusy(false); setPhase(0); }}>취소</button>
+            </section>
+          ) : <ServerStatus compact />}
           {err && <p className="small" role="alert" style={{ color: "var(--danger)" }}>{err}</p>}
 
           <div className="sticky-cta two">

@@ -1,4 +1,4 @@
-import ResultBrief from "./ResultBrief";
+import ResultView from "./ResultView";
 
 export const metadata = { title: "분석 결과 | 집문서" };
 
@@ -7,7 +7,7 @@ export default function Page() {
     <main className="page">
       <p className="eyebrow">Analysis summary</p>
       <h1 className="h1">분석 결과</h1>
-      <ResultBrief />
+      <ResultView />
     </main>
   );
 }

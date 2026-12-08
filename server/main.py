@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from server import ai
 from realestate import analyze as az
 from realestate import registry
 from realestate.report import DISCLAIMER
@@ -83,10 +84,14 @@ class AnalyzeIn(BaseModel):
     ratioLimit: float = Field(0.70, gt=0, lt=1.5)
 
 
+def client_ip(request: Request) -> str:
+    return (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+
+
 @app.middleware("http")
 async def limit(request: Request, call_next):
     if request.url.path.startswith("/api/") and request.method == "POST":
-        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+        ip = client_ip(request)
         if not _rate_ok(ip):
             return JSONResponse(status_code=429, content={"code": "RATE_LIMITED", "message": "요청이 너무 많아요. 1분 뒤 다시 시도해 주세요."})
     return await call_next(request)
@@ -135,3 +140,48 @@ def analyze(body: AnalyzeIn):
         "noHitNote": None if findings else "규칙에 걸린 항목이 없습니다. 그래도 안전하다는 뜻은 아닙니다.",
         "disclaimer": DISCLAIMER,
     }
+
+
+# ---------- AI 쉬운 해설 (Gemini 무료, 사용자 동의 건만) ----------
+class AiIn(BaseModel):
+    consent: bool = Field(..., description="사용자가 이번 분석 건의 AI 전송에 동의했는지")
+    analysis: dict
+    registryText: str = Field(..., min_length=1, max_length=MAX_TEXT)
+    contractText: str | None = Field(None, max_length=MAX_TEXT)
+    role: str = Field("임차인(세입자)", max_length=30)
+
+
+class ChatIn(AiIn):
+    question: str = Field(..., min_length=1, max_length=1000)
+    history: list[dict] = Field(default_factory=list, max_length=20)
+
+
+def _ai_guard(body: AiIn):
+    if not body.consent:
+        raise HTTPException(status_code=400, detail={"code": "NO_CONSENT", "message": "AI로 보내기 전에 동의가 필요해요."})
+
+
+@app.get("/api/v1/ai/status")
+def ai_status(request: Request):
+    return {"configured": bool(os.getenv("GEMINI_API_KEY", "").strip()), "remainingToday": ai.remaining(client_ip(request)), "perDay": ai.PER_IP_DAY}
+
+
+@app.post("/api/v1/ai/explain")
+def ai_explain(body: AiIn, request: Request):
+    _ai_guard(body)
+    try:
+        out, model = ai.explain(client_ip(request), body.analysis, body.registryText, body.contractText, body.role)
+    except ai.AiError as e:
+        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": e.message})
+    return {**out, "model": model, "remainingToday": ai.remaining(client_ip(request)),
+            "notice": "AI가 만든 참고 설명이에요. 틀릴 수 있으니 원문과 전문가 확인이 필요해요. 법률 자문이 아닙니다."}
+
+
+@app.post("/api/v1/ai/chat")
+def ai_chat(body: ChatIn, request: Request):
+    _ai_guard(body)
+    try:
+        text, model = ai.chat(client_ip(request), body.analysis, body.registryText, body.contractText, body.role, body.question, body.history)
+    except ai.AiError as e:
+        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": e.message})
+    return {"answer": text, "model": model, "remainingToday": ai.remaining(client_ip(request))}
