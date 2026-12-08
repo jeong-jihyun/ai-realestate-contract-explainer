@@ -5,12 +5,12 @@ export default function DocResources({ className = "" }) {
   return (
     <details className={`card resources ${className}`}>
       <summary className="res-sum">
-        <span><b className="h2" style={{ fontSize: 16 }}>서류 준비하기</b><span className="caption">진짜 등기부 발급 · 표준계약서 양식</span></span>
+        <span><b className="h2" style={{ fontSize: 16 }}>서류 준비하기</b><span className="caption">등기부 발급 · 표준계약서 양식</span></span>
         <span className="chev" aria-hidden="true">▼</span>
       </summary>
       <div className="res-body">
 
-      <p className="label">진짜 등기부등본 발급 (대법원 인터넷등기소)</p>
+      <p className="label">등기부등본 발급 (대법원 인터넷등기소)</p>
       <p className="caption" style={{ margin: "0 0 8px" }}>
         주소로 검색해 '열람'하거나 '발급'한 뒤 PDF로 저장하면 여기에 넣을 수 있어요. 수수료(2026년 11월 23일부터): 인터넷 열람 1,100원 · 발급 1,400원, 결제는 등기소 사이트에서 해요.
       </p>
