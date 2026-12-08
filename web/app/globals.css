@@ -247,3 +247,11 @@ a { color: inherit; text-decoration: none; }
 .brief-list { list-style: none; padding: 0; margin: 8px 0 0; }
 .brief-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--ivory); }
 .brief-list li:last-child { border-bottom: 0; }
+
+/* 4단계: 파일 읽기 */
+.doc-import { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
+.doc-import > .caption { flex: 1 1 180px; }
+.ocr-prog, .ocr-review { flex: 1 1 100%; border: 1px solid var(--ivory); border-radius: 12px; padding: 10px 12px; background: var(--brand-050); }
+.ocr-review { background: #f6f8fc; }
+.ocr-review.low { background: #fbf1e4; }
+.ocr-preview { display: block; width: 100%; max-height: 420px; object-fit: contain; border: 1px solid var(--ivory); border-radius: 10px; background: #fff; margin-top: 6px; }

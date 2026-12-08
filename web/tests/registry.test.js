@@ -16,6 +16,12 @@ test("예시 등기부 미리 보기: 서버(registry.py)와 같은 항목 수·
 test("갑구·을구 표기 맞추기", () => {
   assert.equal(normalize("[ 갑 구 ] x ［을구］"), "【갑구】 x 【을구】");
   assert.equal(preview("아무 글").found, false);
+  // OCR로 괄호가 사라진 제목도 알아듣기
+  const ocr = "갑 구 (소유권에 관한 사항)\n1 소유권이전 소유자 홍길동\n을구 ( 소유권 이외의 권리에 관한 사항)\n1 근저당권설정 채권최고액 금 1,000원";
+  const p = preview(ocr);
+  assert.equal(p.found, true);
+  assert.equal(p.gap.length, 1);
+  assert.equal(p.eul.length, 1);
 });
 
 test("주민번호·휴대폰 가리기", () => {

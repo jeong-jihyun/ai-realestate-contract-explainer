@@ -1,0 +1,146 @@
+// PDF·사진 → 글. 모든 처리는 이 폰(브라우저) 안에서 하고 파일을 서버로 보내지 않는다.
+// 카메라는 켜지 않는다(사내 보안). 파일 선택만 받는다.
+// 엔진·언어 파일은 우리 사이트 /ocr/ 에서 내려받는다(외부 CDN 미사용, 처음 한 번 받으면 브라우저에 보관).
+
+export const MAX_MB = 20;
+export const MAX_PAGES = 10;
+const TEXT_MIN_PER_PAGE = 40; // PDF 안 글자가 이보다 적으면 그림으로 된 PDF로 보고 OCR
+
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const isText = (f) => f.type.startsWith("text/") || /\.txt$/i.test(f.name);
+const isImage = (f) => /^image\/(png|jpe?g|webp|bmp|gif)$/i.test(f.type) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name);
+const isHeic = (f) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
+
+export function checkFile(f) {
+  if (!f) return "파일을 고르지 않았어요.";
+  if (f.size > MAX_MB * 1024 * 1024) return `파일이 ${MAX_MB}MB보다 커요. 필요한 쪽만 따로 저장해서 올려 주세요.`;
+  if (isHeic(f)) return "HEIC 사진은 이 브라우저에서 읽지 못할 수 있어요. 사진 앱에서 JPG로 내보내거나 화면 캡처(PNG)로 올려 주세요.";
+  if (!isPdf(f) && !isText(f) && !isImage(f)) return "PDF, JPG, PNG, TXT 파일만 읽을 수 있어요.";
+  return "";
+}
+
+let workerPromise = null;
+async function getWorker(onProgress) {
+  if (!workerPromise) {
+    workerPromise = (async () => {
+      const { createWorker } = await import("tesseract.js");
+      return createWorker("kor", 1, {
+        workerPath: "/ocr/tesseract/worker.min.js",
+        corePath: "/ocr/tesseract/core",
+        langPath: "/ocr/tesseract/lang",
+        logger: (m) => onProgressRef.fn?.(m),
+      });
+    })().catch((e) => { workerPromise = null; throw e; });
+  }
+  onProgressRef.fn = onProgress;
+  return workerPromise;
+}
+const onProgressRef = { fn: null };
+
+// 큰 사진은 폰 메모리를 위해 긴 변 2400px로 줄인다
+async function toCanvasImage(blob) {
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  return c;
+}
+
+async function ocrCanvas(canvas, label, onProgress) {
+  const worker = await getWorker((m) => {
+    if (m.status === "recognizing text") onProgress?.({ label, pct: Math.round(m.progress * 100) });
+    else onProgress?.({ label: m.status?.includes("load") || m.status?.includes("initializ") ? "글자 읽기 엔진 준비 중 (처음 한 번만 약 5MB)" : label, pct: Math.round((m.progress || 0) * 100) });
+  });
+  const { data } = await worker.recognize(canvas);
+  return { text: data.text || "", confidence: Math.round(data.confidence || 0) };
+}
+
+// PDF 글자 레이어에서 줄 단위로 글 꺼내기
+async function pdfText(page) {
+  const tc = await page.getTextContent();
+  let out = "";
+  for (const it of tc.items) {
+    if (!("str" in it)) continue;
+    out += it.str;
+    out += it.hasEOL ? "\n" : it.str && !it.str.endsWith(" ") ? " " : "";
+  }
+  return out.replace(/[ \t]+\n/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/**
+ * 파일을 읽어 글로 바꾼다.
+ * @returns {Promise<{text:string, method:'text'|'pdf-text'|'ocr'|'mixed', confidence:number|null, pages:number, skippedPages:number, preview:string|null}>}
+ */
+export async function readFile(file, onProgress) {
+  const err = checkFile(file);
+  if (err) throw new Error(err);
+
+  if (isText(file)) {
+    return { text: await file.text(), method: "text", confidence: null, pages: 1, skippedPages: 0, preview: null };
+  }
+
+  if (isImage(file)) {
+    onProgress?.({ label: "사진 준비 중", pct: 0 });
+    const canvas = await toCanvasImage(file);
+    const preview = canvas.toDataURL("image/jpeg", 0.6);
+    const r = await ocrCanvas(canvas, "사진에서 글자 읽는 중", onProgress);
+    return { text: r.text, method: "ocr", confidence: r.confidence, pages: 1, skippedPages: 0, preview };
+  }
+
+  // PDF
+  onProgress?.({ label: "PDF 여는 중", pct: 0 });
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/ocr/pdfjs/pdf.worker.min.mjs";
+  let doc;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: "/ocr/pdfjs/cmaps/", cMapPacked: true });
+  try {
+    doc = await task.promise;
+  } catch (e) {
+    if (e?.name === "PasswordException") throw new Error("암호가 걸린 PDF예요. 암호를 푼 PDF나 화면 캡처로 올려 주세요.");
+    throw new Error("PDF를 열지 못했어요. 파일이 손상됐을 수 있어요.");
+  }
+  try {
+    return await readPdf(doc, onProgress);
+  } finally {
+    try { await task.destroy?.(); } catch { /* 무시 */ }
+  }
+}
+
+async function readPdf(doc, onProgress) {
+  const total = doc.numPages;
+  const n = Math.min(total, MAX_PAGES);
+  const texts = [];
+  const confs = [];
+  let usedOcr = false, usedText = false, preview = null;
+  for (let i = 1; i <= n; i++) {
+    const page = await doc.getPage(i);
+    onProgress?.({ label: `PDF ${i}/${n}쪽 글자 꺼내는 중`, pct: Math.round(((i - 1) / n) * 100) });
+    const t = await pdfText(page);
+    const viewport = page.getViewport({ scale: 2 });
+    const needOcr = t.replace(/\s/g, "").length < TEXT_MIN_PER_PAGE;
+    if (needOcr || i === 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport, canvas }).promise;
+      if (i === 1) preview = canvas.toDataURL("image/jpeg", 0.5);
+      if (needOcr) {
+        const r = await ocrCanvas(canvas, `PDF ${i}/${n}쪽 그림에서 글자 읽는 중`, onProgress);
+        texts.push(r.text); confs.push(r.confidence); usedOcr = true;
+        continue;
+      }
+    }
+    texts.push(t); usedText = true;
+  }
+  return {
+    text: texts.join("\n\n"),
+    method: usedOcr && usedText ? "mixed" : usedOcr ? "ocr" : "pdf-text",
+    confidence: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : null,
+    pages: n,
+    skippedPages: total - n,
+    preview,
+  };
+}

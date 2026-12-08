@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MoneyField from "../../components/MoneyField";
+import DocImport from "../../components/DocImport";
 import ServerStatus from "../../components/ServerStatus";
 import { analyze } from "../../lib/api";
 import { mask, normalize, preview } from "../../lib/registry";
 import { SAMPLE_CONTRACT, SAMPLE_PROPERTY, SAMPLE_REGISTRY } from "../../lib/sample";
 import { clearDraft, loadDraft, saveDraft, saveLast } from "../../lib/store";
 
-const EMPTY = { step: 1, registry: "", contract: "", type: "전세", price: "", deposit: "", monthly: "", landlord: "", isSample: false };
+const EMPTY = { step: 1, registry: "", contract: "", type: "전세", price: "", deposit: "", monthly: "", landlord: "", isSample: false, regInfo: null, conInfo: null };
 const STEPS = ["서류 추가", "거래 조건", "분석"];
 
 export default function AnalyzeFlow() {
@@ -45,6 +46,13 @@ export default function AnalyzeFlow() {
     if (m.count) { setMasked((c) => c + m.count); setNote(`개인정보로 보이는 번호 ${m.count}건을 가렸어요.`); }
     set({ [key]: m.text, isSample: false });
   };
+  const fromFile = (key, infoKey) => (text, info) => {
+    const m = mask(text);
+    if (m.count) setMasked((c) => c + m.count);
+    set({ [key]: m.text, [infoKey]: { ...info, confirmed: false }, isSample: false });
+    setNote(m.count ? `파일에서 글을 가져왔어요. 개인정보로 보이는 번호 ${m.count}건을 가렸어요.` : "파일에서 글을 가져왔어요. 원본과 비교해 확인해 주세요.");
+  };
+  const needConfirm = (info) => info && (info.method === "ocr" || info.method === "mixed") && !info.confirmed;
   const goStep = (n) => { set({ step: n }); setTried(false); setNote(""); topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
   async function paste(key, ref) {
@@ -59,7 +67,7 @@ export default function AnalyzeFlow() {
     }
   }
   function fillSample() {
-    setD((p) => ({ ...p, registry: SAMPLE_REGISTRY, contract: SAMPLE_CONTRACT, price: SAMPLE_PROPERTY.price, deposit: SAMPLE_PROPERTY.deposit, landlord: SAMPLE_PROPERTY.landlordName, type: "전세", monthly: "", isSample: true }));
+    setD((p) => ({ ...p, regInfo: null, conInfo: null, registry: SAMPLE_REGISTRY, contract: SAMPLE_CONTRACT, price: SAMPLE_PROPERTY.price, deposit: SAMPLE_PROPERTY.deposit, landlord: SAMPLE_PROPERTY.landlordName, type: "전세", monthly: "", isSample: true }));
     setNote("예시(가짜) 서류를 넣었어요. 실제 거래 자료가 아닙니다.");
   }
   function reset() {
@@ -68,7 +76,7 @@ export default function AnalyzeFlow() {
   }
 
   const pv = preview(d.registry);
-  const canNext1 = pv.found;
+  const canNext1 = pv.found && !needConfirm(d.regInfo) && !needConfirm(d.conInfo);
 
   // 거래 조건 검사
   const priceErr = tried && !d.price ? "집값을 넣어 주세요." : "";
@@ -132,8 +140,9 @@ export default function AnalyzeFlow() {
             <div className="tool-row">
               <button type="button" className="chip-btn" onClick={() => paste("registry", regRef)}>붙여넣기</button>
               <button type="button" className="chip-btn" onClick={fillSample}>예시 넣기</button>
-              {d.registry && <button type="button" className="chip-btn ghost" onClick={() => set({ registry: "" })}>지우기</button>}
+              {d.registry && <button type="button" className="chip-btn ghost" onClick={() => set({ registry: "", regInfo: null })}>지우기</button>}
             </div>
+            <DocImport id="reg" onText={fromFile("registry", "regInfo")} info={d.regInfo} onInfo={(i) => set({ regInfo: i })} />
             <label htmlFor="reg" className="sr-only">등기부등본 글</label>
             <textarea id="reg" ref={regRef} className="doc-text" rows={8} value={d.registry}
               placeholder={"【갑구】 (소유권에 관한 사항)\n1 소유권이전 … 소유자 홍길동\n【을구】 (소유권 이외의 권리에 관한 사항)\n1 근저당권설정 … 채권최고액 금 …원"}
@@ -179,8 +188,9 @@ export default function AnalyzeFlow() {
             </div>
             <div className="tool-row">
               <button type="button" className="chip-btn" onClick={() => paste("contract", conRef)}>붙여넣기</button>
-              {d.contract && <button type="button" className="chip-btn ghost" onClick={() => set({ contract: "" })}>지우기</button>}
+              {d.contract && <button type="button" className="chip-btn ghost" onClick={() => set({ contract: "", conInfo: null })}>지우기</button>}
             </div>
+            <DocImport id="con" onText={fromFile("contract", "conInfo")} info={d.conInfo} onInfo={(i) => set({ conInfo: i })} />
             <label htmlFor="con" className="sr-only">계약서 특약 글</label>
             <textarea id="con" ref={conRef} className="doc-text" rows={5} value={d.contract}
               placeholder="예) 1. 임대인은 잔금일까지 현 상태의 권리를 유지한다."
@@ -188,15 +198,15 @@ export default function AnalyzeFlow() {
           </section>
 
           <div className="disclaimer" role="note">
-            <b>PDF·사진으로 넣기는 4단계에서 열려요</b>
-            지금은 글을 붙여 넣어 주세요. 주민등록번호·휴대폰 번호는 서버로 보내기 전에 이 폰에서 자동으로 가려요{masked ? ` (지금까지 ${masked}건)` : ""}.
+            <b>서류는 이 폰에서만 읽어요</b>
+            PDF·사진 파일은 서버로 보내지 않고 이 폰에서 글자로 바꿔요. 주민등록번호·휴대폰 번호는 분석 서버로 보내기 전에 자동으로 가려요{masked ? ` (지금까지 ${masked}건)` : ""}. 카메라는 켜지 않아요.
           </div>
 
           <div className="sticky-cta">
             <button type="button" className="btn btn-primary" disabled={!canNext1} onClick={() => goStep(2)}>
               다음 · 거래 조건 입력
             </button>
-            {!canNext1 && <p className="caption" style={{ margin: "6px 0 0", textAlign: "center" }}>등기부등본 글을 넣으면 다음으로 갈 수 있어요</p>}
+            {!canNext1 && <p className="caption" style={{ margin: "6px 0 0", textAlign: "center" }}>{!pv.found ? "등기부등본 글을 넣으면 다음으로 갈 수 있어요" : "파일에서 읽은 글을 원본과 비교해 확인란에 체크해 주세요"}</p>}
           </div>
         </>
       )}

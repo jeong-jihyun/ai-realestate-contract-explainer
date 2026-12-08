@@ -12,7 +12,8 @@ function remove(key) {
 }
 
 export const loadDraft = () => read(KEYS.draft);
-export const saveDraft = (d) => write(KEYS.draft, { ...d, savedAt: Date.now() });
+const noPreview = (i) => (i ? { ...i, preview: null } : i); // 원본 그림은 저장하지 않음(용량·개인정보)
+export const saveDraft = (d) => write(KEYS.draft, { ...d, regInfo: noPreview(d.regInfo), conInfo: noPreview(d.conInfo), savedAt: Date.now() });
 export const clearDraft = () => remove(KEYS.draft);
 export const loadLast = () => read(KEYS.last);
 export const saveLast = (r) => write(KEYS.last, r);
