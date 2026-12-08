@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Icon from "../components/Icon";
 import ServerStatus from "../components/ServerStatus";
+import DocResources from "../components/DocResources";
 
 // UI-01 홈
 const STEPS = [
@@ -19,6 +20,8 @@ export default function Home() {
         등기부와 계약서에서 확인할 내용을 쉬운 말로 정리합니다.
       </p>
 
+      <div className="cols">
+      <div>
       <section className="card card-hero" aria-labelledby="new-analysis">
         <p className="caption" style={{ margin: 0 }}>새로운 계약 검토</p>
         <h2 id="new-analysis" className="h2" style={{ fontSize: 20, lineHeight: "28px", margin: "8px 0 16px" }}>
@@ -36,6 +39,8 @@ export default function Home() {
         분석 결과는 참고 정보이며 법률·부동산 전문가의 자문이 아닙니다. 확인할 항목이 없다고 나와도 안전하다는 뜻은 아닙니다.
       </div>
 
+      </div>
+      <div>
       <div className="section-head">
         <h2 className="h2">최근 분석</h2>
         <Link href="/me" className="caption" style={{ color: "var(--brand-700)", fontWeight: 700, padding: "12px 0" }}>전체 보기</Link>
@@ -68,6 +73,9 @@ export default function Home() {
           <li>계약해도 되는지 판단하지 않아요. 전문가와 꼭 확인하세요.</li>
         </ul>
       </section>
+      </div>
+      <DocResources className="span2" />
+      </div>
     </main>
   );
 }

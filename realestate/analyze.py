@@ -18,7 +18,8 @@ def analyze(reg, price=None, deposit=0, landlord=None, ratio_limit=0.70):
     findings, mortgage = [], 0
     owner = None
     for e in reg["gap"]:
-        if "소유권이전" in e["text"] or "소유권보존" in e["text"]:
+        flat = e["text"].replace(" ", "")  # OCR로 '소유권 … 이전'처럼 갈라진 경우도 인식
+        if "소유권이전" in flat or "소유권보존" in flat or (flat.startswith("소유권") and ("이전" in flat or "보존" in flat)):
             m = re.search(r"소유자\s*([가-힣A-Za-z]+)", e["text"]); owner = m.group(1) if m else owner
         for key, lv, why in GAP_RISKS:
             if key in e["text"]:

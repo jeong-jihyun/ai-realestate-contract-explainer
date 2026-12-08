@@ -58,16 +58,19 @@ async function ocrCanvas(canvas, label, onProgress) {
   return { text: data.text || "", confidence: Math.round(data.confidence || 0) };
 }
 
-// PDF 글자 레이어에서 줄 단위로 글 꺼내기
+// PDF 글자 레이어에서 줄 단위로 글 꺼내기.
+// 표로 된 등기부는 칸마다 글자가 따로 들어 있어서, 같은 높이(y)에 있는 글자를 왼쪽→오른쪽으로 이어 한 줄로 만든다.
 async function pdfText(page) {
   const tc = await page.getTextContent();
-  let out = "";
-  for (const it of tc.items) {
-    if (!("str" in it)) continue;
-    out += it.str;
-    out += it.hasEOL ? "\n" : it.str && !it.str.endsWith(" ") ? " " : "";
+  const items = tc.items.filter((it) => "str" in it && it.str.trim());
+  if (!items.length) return "";
+  const rows = [];
+  for (const it of items.map((it) => ({ s: it.str, x: it.transform[4], y: it.transform[5], h: Math.abs(it.transform[3]) || 10 })).sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const row = rows.find((r) => Math.abs(r.y - it.y) <= Math.max(2, it.h * 0.45));
+    if (row) row.items.push(it); else rows.push({ y: it.y, items: [it] });
   }
-  return out.replace(/[ \t]+\n/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+  rows.sort((a, b) => b.y - a.y);
+  return rows.map((r) => r.items.sort((a, b) => a.x - b.x).map((i) => i.s.trim()).join(" ")).join("\n").replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /**

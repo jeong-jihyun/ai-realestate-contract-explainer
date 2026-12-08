@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MoneyField from "../../components/MoneyField";
 import DocImport from "../../components/DocImport";
+import DocResources from "../../components/DocResources";
 import ServerStatus from "../../components/ServerStatus";
 import { analyze, wakeServer } from "../../lib/api";
 import { mask, normalize, preview } from "../../lib/registry";
@@ -138,6 +139,7 @@ export default function AnalyzeFlow() {
 
       {d.step === 1 && (
         <>
+          <div className="cols">
           <section className="card" aria-labelledby="reg-title">
             <div className="doc-head">
               <span className="file-ico" aria-hidden="true">등기</span>
@@ -206,10 +208,14 @@ export default function AnalyzeFlow() {
               placeholder="예) 1. 임대인은 잔금일까지 현 상태의 권리를 유지한다."
               onChange={(e) => setText("contract", e.target.value)} />
           </section>
+          </div>
 
+          <div className="cols">
           <div className="disclaimer" role="note">
             <b>서류는 이 폰에서만 읽어요</b>
             PDF·사진 파일은 서버로 보내지 않고 이 폰에서 글자로 바꿔요. 주민등록번호·휴대폰 번호는 분석 서버로 보내기 전에 자동으로 가려요{masked ? ` (지금까지 ${masked}건)` : ""}. 카메라는 켜지 않아요.
+          </div>
+          <DocResources />
           </div>
 
           <div className="sticky-cta">
@@ -223,6 +229,7 @@ export default function AnalyzeFlow() {
 
       {d.step === 2 && (
         <>
+          <div className="cols">
           <section className="card" aria-labelledby="deal-title">
             <h2 id="deal-title" className="h2" style={{ fontSize: 16, marginBottom: 4 }}>거래 조건</h2>
             <p className="caption" style={{ margin: 0 }}>넣은 숫자로만 계산해요. 시세를 조회하지 않아요.</p>
@@ -252,6 +259,7 @@ export default function AnalyzeFlow() {
             {warns.map((w) => <p key={w} className="warnline small" role="alert">{w}</p>)}
           </section>
 
+          <div>
           <section className="card">
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
@@ -274,6 +282,8 @@ export default function AnalyzeFlow() {
             </section>
           ) : <ServerStatus compact />}
           {err && <p className="small" role="alert" style={{ color: "var(--danger)" }}>{err}</p>}
+          </div>
+          </div>
 
           <div className="sticky-cta two">
             <button type="button" className="btn btn-secondary" onClick={() => goStep(1)}>이전</button>

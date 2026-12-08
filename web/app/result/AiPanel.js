@@ -70,12 +70,12 @@ export default function AiPanel({ last, onChange }) {
   }
 
   if (status && !status.configured) {
-    return <section className="card"><b>AI 해설 준비 중</b><p className="small" style={{ margin: "6px 0 0" }}>서버에 AI 키를 넣는 중이에요. 규칙 분석 결과는 그대로 볼 수 있어요.</p></section>;
+    return <section className="card span2"><b>AI 해설 준비 중</b><p className="small" style={{ margin: "6px 0 0" }}>서버에 AI 키를 넣는 중이에요. 규칙 분석 결과는 그대로 볼 수 있어요.</p></section>;
   }
 
   if (!consented && !ai) {
     return (
-      <section className="card ai-consent" aria-labelledby="ai-c-title">
+      <section className="card ai-consent span2" aria-labelledby="ai-c-title">
         <h2 id="ai-c-title" className="h2" style={{ fontSize: 16 }}>AI 쉬운 해설 (선택)</h2>
         <p className="small" style={{ margin: "6px 0 10px" }}>항목별 쉬운 풀이, 계약 전에 물어볼 질문, 특약 예시 문장을 만들어 드려요. 그 뒤에 자유롭게 질문할 수도 있어요.</p>
         <fieldset className="field seg" style={{ marginTop: 0 }}>
@@ -112,7 +112,7 @@ export default function AiPanel({ last, onChange }) {
 
   return (
     <>
-      {msg && <p className="toastline small" role="status">{msg}</p>}
+      {msg && <p className="toastline small span2" role="status">{msg}</p>}
       {!ai && consented && (
         <section className="card">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={start}>{busy ? <>AI가 읽는 중… <Elapsed on={busy} /></> : "AI 해설 다시 받기"}</button>
@@ -120,7 +120,7 @@ export default function AiPanel({ last, onChange }) {
       )}
       {ai && (
         <>
-          <section className="card ai-card">
+          <section className="card ai-card span2">
             <span className="badge badge-medium">AI 참고 설명 · {role}</span>
             <p className="body" style={{ margin: "10px 0 0" }}>{ai.overview}</p>
             <p className="caption" style={{ margin: "8px 0 0" }}>{ai.notice}</p>

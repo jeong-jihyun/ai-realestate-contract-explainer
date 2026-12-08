@@ -42,3 +42,11 @@ def test_bad_format_and_validation():
 def test_cors_vercel():
     r = c.options("/api/v1/analyze", headers={"Origin": "https://ai-realestate-contract-explainer.vercel.app", "Access-Control-Request-Method": "POST"})
     assert r.headers.get("access-control-allow-origin") == "https://ai-realestate-contract-explainer.vercel.app"
+
+
+def test_owner_split_by_ocr_and_unread():
+    ocr = "【갑구】\n1 소유권 2021년6월15일 제2002호 소유자 최가짜 700202-*******\n이전 제2002호\n【을구】\n1 근저당권설정 채권최고액 금 1,000원"
+    j = c.post("/api/v1/analyze", json={"registryText": ocr, "landlordName": "최가짜"}).json()
+    assert j["summary"]["owner"] == "최가짜" and not j["summary"]["ownerMismatch"]
+    j = c.post("/api/v1/analyze", json={"registryText": "【갑구】\n1 가압류 청구금액 금 1,000원\n【을구】", "landlordName": "최가짜"}).json()
+    assert any(f["code"] == "R-OWNER-UNREAD" for f in j["findings"])

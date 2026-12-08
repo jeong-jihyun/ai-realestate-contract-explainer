@@ -63,6 +63,7 @@ CODES = {
     "임차권등기": ("R-EUL-LEASE-REG", "앞 세입자의 보증금이 돌려받아졌는지 확인했나요?"),
     "지상권": ("R-EUL-SURFACE", "지상권 내용과 집 사용에 미치는 영향을 확인했나요?"),
     "빚+보증금 비율": ("R-RATIO", "실제 시세와 선순위 보증금을 넣으면 비율이 얼마인지 확인했나요?"),
+    "소유자 확인 불가": ("R-OWNER-UNREAD", "등기부 원본에서 현재 소유자 이름을 직접 확인했나요? 계약서 임대인과 같은 사람인가요?"),
     "소유자 불일치": ("R-OWNER-MISMATCH", "소유자 본인 계약인가요? 대리라면 위임장·인감증명을 확인했나요?"),
 }
 SEVERITY = {"매우 높음": "very-high", "높음": "high", "중간": "medium", "참고": "reference"}
@@ -113,7 +114,13 @@ def analyze(body: AnalyzeIn):
         reg = registry.parse(body.registryText)
     except registry.RegError as e:
         raise HTTPException(status_code=422, detail={"code": "REGISTRY_FORMAT", "message": str(e)})
-    res = az.analyze(reg, body.price, body.deposit, (body.landlordName or "").strip() or None, body.ratioLimit)
+    landlord = (body.landlordName or "").strip() or None
+    res = az.analyze(reg, body.price, body.deposit, landlord, body.ratioLimit)
+    if landlord and not res["owner"]:
+        # 소유자를 읽지 못하면 비교를 조용히 건너뛰지 않고 확인 항목으로 알린다
+        res["findings"].append({"where": "갑구", "kind": "소유자 확인 불가", "level": "중간",
+                                "why": "등기부 글에서 현재 소유자 이름을 읽지 못해 계약서 임대인과 비교하지 못했어요. 원본에서 직접 확인해 주세요."})
+        res["findings"].sort(key=lambda f: az.level_rank(f["level"]))
     findings = []
     for f in res["findings"]:
         code, q = CODES.get(f["kind"], ("R-OTHER", "원문과 최신 등기부로 다시 확인했나요?"))

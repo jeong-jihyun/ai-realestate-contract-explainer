@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import AiPanel from "./AiPanel";
+import ResultExport, { PrintReport } from "./ResultExport";
 import { loadLast, patchLast } from "../../lib/store";
 import { preview, wonText } from "../../lib/registry";
 
@@ -56,6 +57,7 @@ export default function ResultView() {
 
   return (
     <>
+    <div className="screen-only">
       <div className="result-meta">
         {isSample && <span className="demo-label">예시 데이터</span>}
         <span className="caption">{new Date(at).toLocaleString("ko-KR")} 분석 · 규칙 {r.ruleVersion}</span>
@@ -68,7 +70,8 @@ export default function ResultView() {
       </nav>
 
       {tab === "summary" && (
-        <>
+        <div className="cols">
+          <div>
           <section className="card">
             <span className={`badge ${st.cls}`}>{st.label}</span>
             <h2 className="h2" style={{ margin: "10px 0 2px" }}>{st.title}</h2>
@@ -87,8 +90,14 @@ export default function ResultView() {
               계산: (근저당 {wonText(s.mortgageAmount) || "0원"} + 보증금 {wonText(input.deposit)}) ÷ 넣은 집값 {wonText(input.price)}. {limitPct}%는 전문가 검토 전 예시 기준이고, 채권최고액은 실제 남은 대출금과 달라요.
             </p>
           </section>
-
-          <div className="section-head"><h2 className="h2">우선 확인 항목</h2>
+          <section className="card counts">
+            {[["very-high", "매우 높음"], ["high", "높음"], ["medium", "중간"], ["reference", "참고"]].map(([k, t]) => (
+              <div key={k}><span className={`badge ${BADGE[k]}`}>{t}</span><b className="numeric">{s.counts?.[k] ?? 0}</b></div>
+            ))}
+          </section>
+          </div>
+          <div>
+          <div className="section-head" style={{ marginTop: 12 }}><h2 className="h2">우선 확인 항목</h2>
             <button type="button" className="link-btn" onClick={() => setTab("detail")}>전체 {r.findings.length}건 보기</button></div>
           {r.findings.length === 0 && <div className="card"><p className="small" style={{ margin: 0 }}>{r.noHitNote}</p></div>}
           {r.findings.slice(0, 3).map((f) => (
@@ -99,22 +108,18 @@ export default function ResultView() {
             </button>
           ))}
 
-          <section className="card counts">
-            {[["very-high", "매우 높음"], ["high", "높음"], ["medium", "중간"], ["reference", "참고"]].map(([k, t]) => (
-              <div key={k}><span className={`badge ${BADGE[k]}`}>{t}</span><b className="numeric">{s.counts?.[k] ?? 0}</b></div>
-            ))}
-          </section>
-
           <button type="button" className="card ai-teaser" onClick={() => setTab("ai")}>
             <b>AI 쉬운 해설 받기</b>
             <span className="small">항목별 풀이·물어볼 질문·특약 예시 문장 (동의한 경우에만)</span>
           </button>
-        </>
+          </div>
+        </div>
       )}
 
       {tab === "detail" && (
         <>
           <p className="small" style={{ margin: "4px 0 8px" }}>확인한 항목 {ackCount}/{r.findings.length} · 체크는 이 기기에만 저장돼요. 체크해도 법률 판단을 대신하지 않아요.</p>
+          <div className="cols">
           {r.findings.map((f) => {
             const k = f.code + f.where;
             const src = entryText(f.where);
@@ -144,7 +149,7 @@ export default function ResultView() {
             );
           })}
           {cancelled.length > 0 && (
-            <section className="card">
+            <section className="card span2">
               <h2 className="h2" style={{ fontSize: 16 }}>말소 이력 ({cancelled.length})</h2>
               <p className="caption" style={{ margin: "2px 0 8px" }}>지워진 권리라 합계에서 뺐어요. 이력은 숨기지 않고 보여 드려요.</p>
               <ul className="entry-list">
@@ -154,11 +159,12 @@ export default function ResultView() {
               </ul>
             </section>
           )}
+          </div>
         </>
       )}
 
       {tab === "clause" && (
-        <section className="card">
+        <section className="card clause-card">
           <h2 className="h2" style={{ fontSize: 16 }}>계약서 특약 점검</h2>
           {r.missingClauses == null ? (
             <p className="small">계약서 특약을 넣지 않아 점검하지 않았어요. <Link href="/analyze" style={{ color: "var(--brand-700)", fontWeight: 700 }}>특약 넣고 다시 분석</Link></p>
@@ -181,12 +187,19 @@ export default function ResultView() {
         </section>
       )}
 
-      {tab === "ai" && <AiPanel last={last} onChange={setLast} />}
+      {tab === "ai" && <div className="cols"><AiPanel last={last} onChange={setLast} /></div>}
 
-      <div className="disclaimer" role="note" style={{ marginTop: 12 }}><b>꼭 읽어 주세요</b>{r.disclaimer}
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{r.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
+      <div className="cols" style={{ marginTop: 12 }}>
+        <ResultExport last={last} />
+        <div>
+          <div className="disclaimer" role="note"><b>꼭 읽어 주세요</b>{r.disclaimer}
+            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{r.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
+          </div>
+          <Link href="/analyze" className="btn btn-secondary" style={{ marginTop: 12 }}>입력 고쳐서 다시 분석</Link>
+        </div>
       </div>
-      <Link href="/analyze" className="btn btn-secondary" style={{ marginTop: 12 }}>입력 고쳐서 다시 분석</Link>
+    </div>
+    <PrintReport last={last} />
     </>
   );
 }

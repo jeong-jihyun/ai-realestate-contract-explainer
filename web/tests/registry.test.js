@@ -24,6 +24,16 @@ test("갑구·을구 표기 맞추기", () => {
   assert.equal(p.eul.length, 1);
 });
 
+test("OCR 표 테두리 글자 정리", () => {
+  const t = "[갑구】 (소유권에 관한 사항)\n1 소유권 |2016년4월1일 ㅣ 소유자 홍길동\n[을구】\n2 |근저당권설정 _ | 2023년 ㅣ채권최고액 금 36,000,000원";
+  const n = normalize(t);
+  assert.ok(!/[|]/.test(n));
+  assert.ok(n.includes("ㅣ채권최고액")); // 글자에 붙은 ㅣ는 건드리지 않음(오인식 가능성 있으나 의미 보존)
+  const p = preview(t);
+  assert.equal(p.gap.length, 1);
+  assert.equal(p.eul.length, 1);
+});
+
 test("주민번호·휴대폰 가리기", () => {
   const m = mask("소유자 홍길동 800101-1234567 연락처 010-1234-5678");
   assert.equal(m.count, 2);
