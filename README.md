@@ -19,7 +19,8 @@ python -m realestate sample/deungibu.txt --price 200000000 --deposit 100000000 -
 ## 웹앱 (집문서)
 - 화면: https://ai-realestate-contract-explainer.vercel.app (web/, Next.js) · 분석 서버: https://jipmunseo-api.onrender.com (server/, FastAPI, 이 패키지를 그대로 사용)
 - 진행 상황·설정은 docs/인수인계.md 참고. PDF·사진은 폰 안에서 글로 바꾸고(서버로 안 보냄), AI 해설(Gemini 무료)은 분석 건마다 동의할 때만.
-- 웹앱에서 확인하지 못한 것: 실제 인터넷등기소 PDF의 글자 레이어·표 모양, 폰에서 OCR 시간, 빨간 취소선 줄의 OCR 정확도, 실제 Gemini 답변 품질.
+- 화면: 홈 · 분석(서류 추가→거래 조건) · 결과(요약·권리 상세·특약 점검·AI 해설·PDF 저장) · 용어 사전 · 내 정보(분석 기록·설정). 폰 1열 / 폴더블 2열 / PC 상단 메뉴.
+- 웹앱에서 확인하지 못한 것: 실제 인터넷등기소 PDF의 글자 레이어·표 모양, 폰에서 OCR 시간, 빨간 취소선 줄의 OCR 정확도, 실제 Gemini 답변, 실제 폰의 데스크톱 사이트 보기·카메라 촬영.
 
 ## 확인하지 못한 것
 - **실제 등기부등본 PDF·사진은 읽지 못합니다.** 시험 입력은 제가 만든 가짜 예시 글이며 실제 등기부의 줄바꿈·표 모양과 다를 수 있습니다.

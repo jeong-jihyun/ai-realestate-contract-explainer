@@ -2,6 +2,7 @@ import Link from "next/link";
 import Icon from "../components/Icon";
 import ServerStatus from "../components/ServerStatus";
 import DocResources from "../components/DocResources";
+import HistoryList from "../components/HistoryList";
 
 // UI-01 홈
 const STEPS = [
@@ -53,10 +54,7 @@ export default function Home() {
         <h2 className="h2">최근 분석</h2>
         <Link href="/me" className="caption" style={{ color: "var(--brand-700)", fontWeight: 700, padding: "12px 0" }}>전체 보기</Link>
       </div>
-      <div className="card empty">
-        <div className="icon-circle"><Icon name="doc" size={26} /></div>
-        <p className="small" style={{ margin: 0 }}>아직 분석한 서류가 없어요.<br />분석 기록은 이 기기에만 저장돼요.</p>
-      </div>
+      <HistoryList limit={3} />
 
       <div className="section-head"><h2 className="h2">분석 진행 순서</h2></div>
       <section className="card" style={{ padding: "4px 18px" }}>
@@ -76,7 +74,7 @@ export default function Home() {
       </div>
       <DocResources className="span2" />
       </div>
-      <p className="caption build-tag">화면 버전 {process.env.NEXT_PUBLIC_BUILD || "dev"}</p>
+      <p className="caption build-tag">화면 버전 {process.env.NEXT_PUBLIC_BUILD || "dev"} · 법률 자문이 아닌 참고용 도구예요.</p>
     </main>
   );
 }

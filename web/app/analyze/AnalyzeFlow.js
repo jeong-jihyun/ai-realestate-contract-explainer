@@ -213,7 +213,7 @@ export default function AnalyzeFlow() {
           <div className="cols">
           <div className="disclaimer" role="note">
             <b>서류는 이 폰에서만 읽어요</b>
-            PDF·사진 파일은 서버로 보내지 않고 이 폰에서 글자로 바꿔요. 주민등록번호·휴대폰 번호는 분석 서버로 보내기 전에 자동으로 가려요{masked ? ` (지금까지 ${masked}건)` : ""}. 카메라는 켜지 않아요.
+            PDF·사진 파일은 서버로 보내지 않고 이 폰에서 글자로 바꿔요. 주민등록번호·휴대폰 번호는 분석 서버로 보내기 전에 자동으로 가려요{masked ? ` (지금까지 ${masked}건)` : ""}. 카메라 촬영은 '내 정보 → 설정'에서 켠 경우에만 보여요.
           </div>
           <DocResources />
           </div>

@@ -6,6 +6,7 @@ import AiPanel from "./AiPanel";
 import ResultExport, { PrintReport } from "./ResultExport";
 import { loadLast, patchLast } from "../../lib/store";
 import { preview, wonText } from "../../lib/registry";
+import { FINDING_TERM } from "../../lib/glossary";
 
 const BADGE = { "very-high": "badge-very-high", high: "badge-high", medium: "badge-medium", reference: "badge-reference" };
 const STATUS = {
@@ -138,6 +139,7 @@ export default function ResultView() {
                     <p className="source">{src || "전체 계산 결과라 특정 원문 줄이 없어요."}</p>
                     <p className="label">물어볼 질문</p>
                     <p className="small" style={{ margin: 0 }}>{f.question}</p>
+                    {FINDING_TERM[f.title] && <Link href={`/glossary#${FINDING_TERM[f.title]}`} className="link-btn" style={{ paddingLeft: 0 }}>용어 사전에서 '{f.title}' 쉽게 보기 →</Link>}
                     <p className="caption" style={{ margin: "8px 0 0" }}>규칙 {f.code} · 규칙에 맞춰 찾은 것이라 놓치거나 잘못 볼 수 있어요.</p>
                   </div>
                 )}

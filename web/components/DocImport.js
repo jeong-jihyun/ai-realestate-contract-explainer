@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { loadSettings } from "../lib/store";
 import { checkFile, MAX_MB, MAX_PAGES } from "../lib/ocr";
 
 const METHOD = {
@@ -12,6 +13,9 @@ const METHOD = {
 // PDF·사진·TXT 파일 선택 → 폰 안에서 글로 바꿔 onText로 넘긴다. 카메라는 켜지 않는다(capture 속성 없음).
 export default function DocImport({ id, onText, info, onInfo }) {
   const inputRef = useRef(null);
+  const camRef = useRef(null);
+  const [camera, setCamera] = useState(false);
+  useEffect(() => { setCamera(!!loadSettings().camera); }, []);
   const [busy, setBusy] = useState(false);
   const [prog, setProg] = useState({ label: "", pct: 0 });
   const [err, setErr] = useState("");
@@ -46,7 +50,14 @@ export default function DocImport({ id, onText, info, onInfo }) {
       <button type="button" className="chip-btn" onClick={() => inputRef.current?.click()} disabled={busy}>
         PDF·사진 파일 선택
       </button>
-      <span className="caption">PDF·JPG·PNG·TXT · {MAX_MB}MB · {MAX_PAGES}쪽까지 · 카메라는 켜지 않아요</span>
+      {camera && (
+        <>
+          {/* 카메라 촬영: '내 정보 → 설정'에서 켠 경우에만 보이고, 누를 때만 카메라가 켜진다 */}
+          <input ref={camRef} id={`${id}-cam`} type="file" className="sr-only" accept="image/*" capture="environment" onChange={pick} tabIndex={-1} aria-hidden="true" />
+          <button type="button" className="chip-btn" onClick={() => camRef.current?.click()} disabled={busy}>카메라로 찍기</button>
+        </>
+      )}
+      <span className="caption">PDF·JPG·PNG·TXT · {MAX_MB}MB · {MAX_PAGES}쪽까지{camera ? " · 찍을 때는 서류 전체가 밝고 반듯하게" : " · 카메라는 켜지 않아요"}</span>
 
       {busy && (
         <div className="ocr-prog" role="status" aria-live="polite">
