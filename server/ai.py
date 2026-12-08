@@ -119,11 +119,11 @@ def _call(contents, schema=None, max_tokens=4096):
                 reason = ""
                 try:
                     err = json.loads(e.read() or b"{}").get("error", {})
-                    reason = (err.get("status") or "") + " " + ",".join(d.get("reason", "") for d in err.get("details", []) if isinstance(d, dict))
+                    reason = (err.get("status") or "") + " " + ",".join(d.get("reason", "") for d in err.get("details", []) if isinstance(d, dict) and d.get("reason")) + " | " + (err.get("message") or "")[:160]
                 except Exception:
                     pass
-                LAST_ERROR.update(endpoint=ep_name, model=model, status=e.code, reason=reason.strip()[:120], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-                print(f"[ai] upstream {ep_name} {model} -> HTTP {e.code} {reason.strip()[:120]}", flush=True)
+                LAST_ERROR.update(endpoint=ep_name, model=model, status=e.code, reason=reason.strip()[:220], at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                print(f"[ai] upstream {ep_name} {model} -> HTTP {e.code} {reason.strip()[:220]}", flush=True)
                 if e.code in (429,) or e.code >= 500:
                     last = AiError("AI_UPSTREAM", "AI 서비스가 잠시 바빠요. 잠시 뒤 다시 시도해 주세요.")
                     continue
