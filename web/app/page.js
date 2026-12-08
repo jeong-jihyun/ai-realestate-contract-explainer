@@ -76,6 +76,7 @@ export default function Home() {
       </div>
       <DocResources className="span2" />
       </div>
+      <p className="caption build-tag">화면 버전 {process.env.NEXT_PUBLIC_BUILD || "dev"}</p>
     </main>
   );
 }
