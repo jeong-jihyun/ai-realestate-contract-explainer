@@ -47,3 +47,11 @@ test("금액 읽기", () => {
   assert.equal(wonText(240000000), "2억 4,000만 원");
   assert.equal(wonText(100000000), "1억 원");
 });
+
+test("작은 캡처 OCR: 찌꺼기가 붙은 갑구·을구 제목도 찾고, 각주 줄은 제목으로 보지 않는다", () => {
+  const t = "0 . 갑       구 기    < 소유견에 컨한 사항 >\n1 소유권보존\n69      을          구 기      ( 소유권 이외의 권리에 관한 사항 )\n1 전세권설정\n* 기록된 사항이 없는 갑구 또는 을구는 생략함.";
+  const n = normalize(t);
+  assert.ok(n.startsWith("【갑구】"));
+  assert.ok(n.includes("\n【을구】"));
+  assert.ok(n.includes("없는 갑구 또는 을구"));
+});

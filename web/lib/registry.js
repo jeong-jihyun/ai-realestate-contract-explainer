@@ -10,9 +10,27 @@ export function normalize(text) {
     .replace(/(^|[ \t])ㅣ(?=[ \t]|$)/gm, "$1")
     .replace(/[【\[［(]\s*갑\s*구\s*[】\]］)]/g, "【갑구】")
     .replace(/[【\[［(]\s*을\s*구\s*[】\]］)]/g, "【을구】")
-    // OCR로 괄호가 사라진 제목: "갑 구 (소유권에 관한 사항)" / "을 구 (소유권 이외의 …)"
-    .replace(/(^|\n)[ \t]*[|ㅣI]?[ \t]*갑[ \t]*구(?=[ \t]*[(（]?[ \t]*소유권[ \t]*에[ \t]*관한)/g, "$1【갑구】")
-    .replace(/(^|\n)[ \t]*[|ㅣI]?[ \t]*을[ \t]*구(?=[ \t]*[(（]?[ \t]*소유권[ \t]*이외)/g, "$1【을구】");
+    // OCR로 괄호가 사라지거나 앞뒤에 찌꺼기가 붙은 제목 줄 고치기
+    .split("\n").map(fixHeadingLine).join("\n");
+}
+
+// 한 줄이 갑구/을구 제목처럼 보이면 그 자리를 【갑구】/【을구】로 바꾼다.
+// 예) "0 . 갑       구 기  < 소유견에 컨한 사항 >", "69   을    구 기 ( 소유권 이외의 권리에 관한 사항 )"
+// 아래 각주("… 없는 갑구 또는 을구는 생략")처럼 둘이 한 줄에 같이 있으면 제목이 아니다.
+function fixHeadingLine(line) {
+  if (/【[갑을]구】/.test(line) || line.length > 90) return line;
+  const gap = /갑[ \t]*구/.exec(line);
+  const eul = /[을올][ \t]*구/.exec(line);
+  if (gap && eul) return line;
+  const hint = /사[ \t]*항|소[ \t]*유|관[ \t]*한|이[ \t]*외/.test(line);
+  const m = gap || eul;
+  if (!m || !hint) return line;
+  const before = line.slice(0, m.index);
+  if (/[가-힣]{2,}/.test(before)) return line; // 앞에 다른 낱말이 있으면 본문 문장
+  const rest = line.slice(m.index + m[0].length);
+  if (gap && !/이[ \t]*외/.test(rest)) return "【갑구】" + rest;
+  if (eul) return "【을구】" + rest;
+  return line;
 }
 
 // 주민등록번호·외국인등록번호, 휴대폰 번호를 가린다. 가린 개수도 돌려준다.

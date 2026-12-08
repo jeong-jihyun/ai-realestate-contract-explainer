@@ -37,15 +37,41 @@ async function getWorker(onProgress) {
 }
 const onProgressRef = { fn: null };
 
-// 큰 사진은 폰 메모리를 위해 긴 변 2400px로 줄인다
+// 사진 크기 맞추기: 큰 사진은 폰 메모리를 위해 긴 변 2400px로 줄이고,
+// 작은 캡처(인터넷 예시 그림 등)는 글자가 작아 못 읽으므로 긴 변 2000px까지 키운다.
 async function toCanvasImage(blob) {
   const bmp = await createImageBitmap(blob);
-  const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const long = Math.max(bmp.width, bmp.height);
+  const scale = long > 2400 ? 2400 / long : long < 2000 ? Math.min(3, 2000 / long) : 1;
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * scale);
   c.height = Math.round(bmp.height * scale);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close?.();
+  return c;
+}
+
+// 글자 읽기 전에 정리한 사본을 만든다(원본 미리보기는 그대로 둔다).
+// - 빨간·파란 펜 표시, 연한 바탕색·도장 무늬(워터마크)는 흰색으로 지운다
+// - 남은 진한 글자는 검정으로 만들어 또렷하게
+export function cleanForOcr(src) {
+  const c = document.createElement("canvas");
+  c.width = src.width; c.height = src.height;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const colorful = max - min > 70; // 빨강·파랑 같은 색 표시
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const v = colorful || lum > 150 ? 255 : 0;
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
   return c;
 }
 
@@ -132,7 +158,12 @@ export async function readFile(file, onProgress) {
     onProgress?.({ label: "사진 준비 중", pct: 0 });
     const canvas = await toCanvasImage(file);
     const preview = canvas.toDataURL("image/jpeg", 0.6);
-    const r = await ocrCanvas(canvas, "사진에서 글자 읽는 중", onProgress);
+    let r = await ocrCanvas(cleanForOcr(canvas), "사진에서 글자 읽는 중", onProgress);
+    if (r.confidence < 55) {
+      // 정리한 사본이 잘 안 읽히면 원본으로 한 번 더 읽어 더 나은 쪽을 쓴다
+      const raw = await ocrCanvas(canvas, "다른 방법으로 다시 읽는 중", onProgress);
+      if (raw.confidence > r.confidence) r = raw;
+    }
     return { text: r.text, method: "ocr", confidence: r.confidence, pages: 1, skippedPages: 0, preview };
   }
 
