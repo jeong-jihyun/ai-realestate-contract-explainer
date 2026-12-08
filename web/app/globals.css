@@ -134,7 +134,7 @@ a { color: inherit; text-decoration: none; }
 
 /* 고지 패널 */
 .disclaimer {
-  background: var(--accent-050); border: 1px solid var(--ivory); color: #5c4612;
+  background: #fcefc4; border: 1px solid #f3dc94; color: #4f3c0e;
   border-radius: 14px; padding: 14px; font-size: 14px; line-height: 21px;
 }
 .disclaimer b { display: block; margin-bottom: 4px; }
