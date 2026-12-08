@@ -15,7 +15,12 @@ export default function DocImport({ id, onText, info, onInfo }) {
   const inputRef = useRef(null);
   const camRef = useRef(null);
   const [camera, setCamera] = useState(false);
-  useEffect(() => { setCamera(!!loadSettings().camera); }, []);
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => {
+    setCamera(!!loadSettings().camera);
+    // 카카오톡·네이버·인스타 등 앱 안 브라우저는 카메라·파일 창을 막는 경우가 있다
+    setInApp(/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || ""));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [prog, setProg] = useState({ label: "", pct: 0 });
   const [err, setErr] = useState("");
@@ -57,7 +62,15 @@ export default function DocImport({ id, onText, info, onInfo }) {
           <button type="button" className="chip-btn" onClick={() => camRef.current?.click()} disabled={busy}>카메라로 찍기</button>
         </>
       )}
-      <span className="caption">PDF·JPG·PNG·TXT · {MAX_MB}MB · {MAX_PAGES}쪽까지{camera ? " · 찍을 때는 서류 전체가 밝고 반듯하게" : " · 카메라는 켜지 않아요"}</span>
+      <span className="caption">
+        PDF·JPG·PNG·TXT · {MAX_MB}MB · {MAX_PAGES}쪽까지
+        {camera ? " · 찍을 때는 서류 전체가 밝고 반듯하게" : <> · 카메라로 찍으려면 <a href="/me" className="inline-link">내 정보 → 설정</a>에서 켜세요</>}
+      </span>
+      {camera && inApp && (
+        <p className="warnline small" style={{ flex: "1 1 100%", margin: 0 }}>
+          카카오톡 같은 앱 안 브라우저에서는 카메라가 열리지 않을 수 있어요. 오른쪽 위 ⋮ → '다른 브라우저로 열기'로 크롬·삼성 인터넷에서 열어 주세요.
+        </p>
+      )}
 
       {busy && (
         <div className="ocr-prog" role="status" aria-live="polite">

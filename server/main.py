@@ -177,7 +177,14 @@ def _ai_guard(body: AiIn):
 
 @app.get("/api/v1/ai/status")
 def ai_status(request: Request):
-    return {"configured": bool(os.getenv("GEMINI_API_KEY", "").strip()), "remainingToday": ai.remaining(client_ip(request)), "perDay": ai.PER_IP_DAY}
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    return {"configured": bool(key), "keyType": ("AQ" if key.startswith("AQ.") else "AIza" if key.startswith("AIza") else "other") if key else None,
+            "remainingToday": ai.remaining(client_ip(request)), "perDay": ai.PER_IP_DAY, "lastError": ai.LAST_ERROR or None}
+
+
+@app.get("/api/v1/ai/selftest")
+def ai_selftest():
+    return ai.selftest()
 
 
 @app.post("/api/v1/ai/explain")

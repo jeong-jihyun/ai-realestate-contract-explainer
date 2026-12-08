@@ -403,3 +403,4 @@ a { color: inherit; text-decoration: none; }
 .ai-teaser .small { color: #4a5563; }
 .entry-list .tag { color: #4a5563; background: #e9ecf0; }
 .entry-list li.cancelled .tx { color: #5b6672; }
+.inline-link { color: var(--brand-700); font-weight: 700; text-decoration: underline; }

@@ -43,3 +43,26 @@ def test_daily_limit(monkeypatch):
     r = c.post("/api/v1/ai/chat", json=q)
     assert r.status_code == 429 and r.json()["detail"]["code"] == "AI_LIMIT_USER"
     ai._ip_hits.clear()
+
+
+def test_fallback_to_vertex_on_auth_error(monkeypatch):
+    import io, urllib.error, urllib.request
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.test")
+    calls = []
+
+    class R:
+        def __init__(self, b): self.b = b
+        def read(self): return self.b
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake_open(req, timeout=0):
+        calls.append(req.full_url)
+        if "generativelanguage" in req.full_url:
+            raise urllib.error.HTTPError(req.full_url, 401, "x", {}, io.BytesIO(b'{"error":{"status":"UNAUTHENTICATED"}}'))
+        return R(b'{"candidates":[{"content":{"parts":[{"text":"\\uc815\\uc0c1"}]}}]}')
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    text, model = ai._call([{"role": "user", "parts": [{"text": "x"}]}])
+    assert model.startswith("vertex-express:") and "aiplatform" in calls[-1]
+    assert sum("generativelanguage" in u for u in calls) == 1  # 401이면 같은 주소의 다른 모델은 건너뜀
+    assert ai.LAST_ERROR == {}
